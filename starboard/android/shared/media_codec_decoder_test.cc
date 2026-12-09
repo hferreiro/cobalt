@@ -409,6 +409,23 @@ TEST_P(MediaCodecDecoderVideoDualThreadsTest, WritesEndOfStream) {
   EXPECT_TRUE(queued[0].flags & MediaCodec::kBufferFlagEndOfStream);
 }
 
+TEST_P(MediaCodecDecoderVideoDualThreadsTest,
+       SkipsUnownedIndexForEndOfStream) {
+  codec_->SimulateInputBufferAvailable(0);
+  ASSERT_EQ(WriteAndWaitForQueuedInput(/*timestamp=*/0).size(), 1U);
+
+  // The codec still owns buffer 0, so end of stream must not be queued there.
+  codec_->SimulateStaleInputBufferAvailable(0);
+  codec_->SimulateInputBufferAvailable(1);
+  EXPECT_CALL(host_, OnEndOfStreamWritten(_)).Times(1);
+  decoder_->WriteEndOfStream();
+  ASSERT_TRUE(codec_->WaitForInputQueue(1, kMaxQueueLatencyMs));
+  auto queued = codec_->ConsumeQueuedInputs();
+  ASSERT_EQ(queued.size(), 1U);
+  EXPECT_EQ(queued[0].index, 1);
+  EXPECT_TRUE(queued[0].flags & MediaCodec::kBufferFlagEndOfStream);
+}
+
 TEST_P(MediaCodecDecoderVideoDualThreadsTest, ResumesAfterFlush) {
   codec_->SimulateInputBufferAvailable(0);
   ASSERT_EQ(WriteAndWaitForQueuedInput(/*timestamp=*/0).size(), 1U);

@@ -41,7 +41,8 @@ FakeMediaCodec::~FakeMediaCodec() {
 
 span<uint8_t> FakeMediaCodec::GetInputBufferAddress(jint index) {
   std::lock_guard lock(mutex_);
-  if (index < 0 || index >= kNumBuffers) {
+  if (index < 0 || index >= kNumBuffers ||
+      unowned_input_indices_.count(index)) {
     return {};
   }
   return {buffers_[index].data(), kBufferSize};
@@ -141,6 +142,18 @@ size_t FakeMediaCodec::queue_input_buffer_attempts() const {
 }
 
 void FakeMediaCodec::SimulateInputBufferAvailable(int index) {
+  {
+    std::lock_guard lock(mutex_);
+    unowned_input_indices_.erase(index);
+  }
+  handler_->OnMediaCodecInputBufferAvailable(index);
+}
+
+void FakeMediaCodec::SimulateStaleInputBufferAvailable(int index) {
+  {
+    std::lock_guard lock(mutex_);
+    unowned_input_indices_.insert(index);
+  }
   handler_->OnMediaCodecInputBufferAvailable(index);
 }
 

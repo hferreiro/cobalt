@@ -22,6 +22,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <vector>
 
 #include "starboard/android/shared/media_codec.h"
@@ -87,6 +88,10 @@ class FakeMediaCodec : public MediaCodec {
   void set_queue_input_buffer_status(jint status);
   size_t queue_input_buffer_attempts() const;
   void SimulateInputBufferAvailable(int index);
+  // Delivers a stale callback (e.g. posted before a flush) for a buffer the
+  // codec still owns. GetInputBufferAddress(index) fails until the next
+  // SimulateInputBufferAvailable(index).
+  void SimulateStaleInputBufferAvailable(int index);
   void SimulateOutputAvailable(int index,
                                int flags,
                                int offset,
@@ -107,6 +112,7 @@ class FakeMediaCodec : public MediaCodec {
   jint queue_input_buffer_status_ = 0;            // Guarded by |mutex_|.
   size_t queue_input_buffer_attempts_ = 0;        // Guarded by |mutex_|.
   std::vector<std::vector<uint8_t>> buffers_;     // Guarded by |mutex_|.
+  std::set<int> unowned_input_indices_;           // Guarded by |mutex_|.
   std::vector<QueuedInput> queued_inputs_;        // Guarded by |mutex_|.
   std::vector<ReleasedOutput> released_outputs_;  // Guarded by |mutex_|.
   std::atomic<FakeMediaCodec*>* const tracker_ = nullptr;

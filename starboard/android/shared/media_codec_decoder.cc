@@ -1016,23 +1016,21 @@ bool MediaCodecDecoder::ProcessOneInputBuffer(
   } else if (pending_input.type == PendingInput::kWriteInputBuffer) {
     data = input_buffer->data();
     size = input_buffer->size();
-  } else if (pending_input.type == PendingInput::kWriteEndOfStream) {
-    data = NULL;
-    size = 0;
   }
 
   // Don't bother rewriting the same data if we already did it last time we
-  // were called and had it stored in |pending_input_to_retry_|.
-  if (!input_buffer_already_written &&
-      pending_input.type != PendingInput::kWriteEndOfStream) {
+  // were called and had it stored in |pending_input_to_retry_|. End of stream
+  // has no data, but getting the buffer still checks that we own the index.
+  if (!input_buffer_already_written) {
     const auto codec_input_buffer =
         media_codec_bridge_->GetInputBufferAddress(input_buffer_index);
     auto* address = codec_input_buffer.data();
     if (!address) {
       SB_LOG(ERROR) << "Unable to get MediaCodec input buffer address.";
-      // There could be dirty callbacks right after flush, thus the
-      // MediaCodec.InputBuffer could be unavailable. In that case, we should
-      // re-write the input buffer with a different MediaCodec.InputBuffer.
+      // Input buffer callbacks posted before a flush can still arrive after
+      // it, so |input_buffer_indices_| may hold indices that are no longer
+      // owned by us. In that case, we should re-write the input buffer with a
+      // different MediaCodec.InputBuffer.
       if (enable_trivial_optimizations_) {
         pending_inputs->emplace(pending_inputs->begin(),
                                 std::move(pending_input));
